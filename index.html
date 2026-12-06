@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>우리 동네 소식판 (시험판)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="stage">
+  <div id="bg"></div>
+  <div id="daylabel"></div>
+  <div id="portrait"><img alt=""></div>
+
+  <div id="dialog" class="hidden">
+    <div id="name"></div>
+    <div id="text"></div>
+    <div id="next">▼</div>
+  </div>
+
+  <div id="panel" class="hidden"></div>
+
+  <div id="topbar">
+    <span id="devinfo"></span>
+    <button id="btn-quit" class="small">그만두기</button>
+  </div>
+</div>
+
+<script src="data/config.js"></script>
+<script src="data/story.js"></script>
+<script src="src/log.js"></script>
+<script src="src/game.js"></script>
+</body>
+</html>

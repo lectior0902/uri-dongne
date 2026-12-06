@@ -1,0 +1,8 @@
+*.pdf
+*.zip
+__pycache__/
+.DS_Store
+Thumbs.db
+~$*
+*.jsonl
+uri_dongne_*.json
