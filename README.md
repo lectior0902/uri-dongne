@@ -33,6 +33,7 @@
 | `?gender=f` / `?gender=m` | 이사하는 주민의 성별 고정 |
 | `?dev=1` | 화면 위에 현재 조건 표시 |
 | `?auto=1` | 첫 보기를 골라 끝까지 자동 진행(화면 점검용) |
+| `?auto=1&stop=ask` | 자동 진행하다 그 장면에서 멈춤(`dialog`·`news`·`ask`·`journal`·`budget`) |
 
 예: `index.html?frame=thematic&gender=f&dev=1`
 

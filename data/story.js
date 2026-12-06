@@ -112,7 +112,8 @@ window.STORY = {
 
   // ── 이장에게 묻기(K: 규칙 기반 답). 두 프레임 판에서 똑같다. ──
   ask: {
-    prompt: "이장에게 물어볼까?",
+    prompt_line: "궁금한 거 있으면 물어봐요.",
+    again_line: "또 궁금한 거 있어요?",
     max_per_day: 2,
     questions: [
       { id: "q_why",    text: "아이가 왜 이렇게 줄었어요?", answer: "글쎄요, 사람마다 하는 말이 다 달라요. 나도 딱 하나라고는 못 하겠네요." },

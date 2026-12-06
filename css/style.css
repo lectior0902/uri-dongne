@@ -2,8 +2,10 @@
 * { box-sizing:border-box; }
 html, body { margin:0; height:100%; background:#1b1816; color:var(--ink); }
 body { font-family:"Galmuri11","Galmuri9","Malgun Gothic",sans-serif; display:flex; justify-content:center; align-items:center; }
-#stage { position:relative; width:min(960px,100vw); aspect-ratio:16/9; max-height:100vh; overflow:hidden; user-select:none; background:#2a2522; }
-@media (max-width:700px){ #stage { aspect-ratio:auto; height:100vh; } }
+/* 화면: PC에서는 창에 맞춰 16:9로 최대한 크게, 세로 모바일에서는 화면 전체 */
+#stage { position:relative; width:min(100vw, calc(100vh * 16 / 9)); height:min(100vh, calc(100vw * 9 / 16)); overflow:hidden; user-select:none; background:#2a2522;
+  container-type:size; font-size:clamp(14px, 1.75cqw, 24px); }
+@media (max-aspect-ratio: 1/1) { #stage { width:100vw; height:100vh; font-size:clamp(14px, 3.8cqw, 18px); } #bg { background-position:30% center; } }
 
 #bg { position:absolute; inset:0; background-size:cover; background-position:center; image-rendering:pixelated; transition:filter .8s; }
 #bg.dusk { filter:saturate(.8) brightness(.8) sepia(.25); }
@@ -11,12 +13,16 @@ body { font-family:"Galmuri11","Galmuri9","Malgun Gothic",sans-serif; display:fl
 #daylabel { position:absolute; top:14px; left:16px; background:#000a; color:var(--cream); padding:4px 12px; font-size:15px; border:2px solid #0008; }
 #daylabel:empty { display:none; }
 
-#portrait { position:absolute; right:4%; bottom:150px; width:30%; max-width:290px; display:none; pointer-events:none; }
+/* 인물: 가운데, 대사창 뒤에 서 있는 모양(아래가 대사창에 가려짐) */
+/* 지금 그림은 가슴 위(흉상)라서 대사창 윗선에 걸치게 둔다. 무릎 위 전신 그림이 오면 .knee로 바꿔 height:88%; bottom:0 */
+#portrait { position:absolute; left:50%; bottom:21%; height:56%; transform:translateX(-50%); display:none; pointer-events:none; z-index:1; }
+#portrait.knee { bottom:0; height:88%; }
 #portrait.show { display:block; animation:pop .25s ease-out; }
-#portrait img { width:100%; image-rendering:pixelated; filter:drop-shadow(0 6px 0 #0004); }
+#portrait img { height:100%; width:auto; image-rendering:pixelated; filter:drop-shadow(0 6px 0 #0004); }
+@media (max-aspect-ratio: 1/1) { #portrait { height:38%; bottom:24%; } #portrait.knee { height:62%; bottom:0; } }
 @keyframes pop { from { transform:translateY(8px); opacity:0; } }
 
-#dialog { position:absolute; left:12px; right:12px; bottom:12px; min-height:122px; background:var(--panel); border:4px solid var(--line); box-shadow:inset 0 0 0 3px #a89580; color:var(--cream); padding:18px 22px 14px; cursor:pointer; font-size:17px; line-height:1.75; }
+#dialog { position:absolute; z-index:2; left:2%; right:2%; bottom:2.5%; min-height:24%; background:var(--panel); border:4px solid var(--line); box-shadow:inset 0 0 0 3px #a89580; color:var(--cream); padding:1.1em 1.4em .9em; cursor:pointer; font-size:1em; line-height:1.75; }
 #dialog.hidden { display:none; }
 #name { position:absolute; top:-26px; left:14px; background:#a89580; color:#201a16; border:3px solid var(--line); padding:2px 12px; font-size:15px; }
 #name:empty { display:none; }
@@ -24,9 +30,9 @@ body { font-family:"Galmuri11","Galmuri9","Malgun Gothic",sans-serif; display:fl
 #dialog.waiting #next { display:block; }
 @keyframes blink { 50% { opacity:0; } }
 
-#panel { position:absolute; inset:0; background:#0007; display:flex; justify-content:center; align-items:center; padding:16px; }
+#panel { position:absolute; z-index:3; inset:0; background:#0007; display:flex; justify-content:center; align-items:center; padding:16px; }
 #panel.hidden { display:none; }
-.paper { background:var(--cream); border:4px solid var(--line); box-shadow:6px 6px 0 #0006; padding:20px 24px; width:min(620px,100%); max-height:100%; overflow:auto; line-height:1.75; font-size:16px; }
+.paper { background:var(--cream); border:4px solid var(--line); box-shadow:6px 6px 0 #0006; padding:1.1em 1.4em; width:min(40em,100%); max-height:96%; overflow:auto; line-height:1.6; font-size:.92em; }
 .paper h2 { margin:0 0 10px; font-size:19px; }
 .paper .sub { color:#6b6058; font-size:14px; margin-bottom:10px; }
 .paper.news { background:#f4ecd8; border-color:#3a2f22; }
@@ -84,3 +90,25 @@ body.outside #panel { background:#eceff3; }
 .sheet .opt.on, .sheet .scale button.on { background:#dfe7fb; border-color:#2b4a8b; }
 .sheet h2 { font-size:18px; margin:0 0 10px; }
 .sheet .sub { color:#5b6270; font-size:13px; }
+
+/* ── 게임 안 선택지: 장면 위에 떠 있는 버튼 ── */
+/* PC: 가운데 인물 얼굴을 가리지 않게 오른쪽에 / 세로 화면: 가운데 */
+#choices { position:absolute; z-index:3; right:3%; bottom:30%; width:min(22em,33%); display:flex; flex-direction:column; gap:.35em; }
+@media (max-aspect-ratio: 1/1) { #choices { right:auto; left:4%; width:92%; } }
+#choices.hidden { display:none; }
+#choices button { display:block; width:100%; margin:0; text-align:left; font-size:.85em; padding:.4em .8em; background:#2f2a27e8; color:var(--cream); border:3px solid var(--line); box-shadow:inset 0 0 0 2px #a89580, 0 3px 0 #0008; }
+#choices button:hover, #choices button:focus { background:#5a4a3ae8; }
+#choices button.sub { background:#00000099; font-size:.82em; text-align:center; }
+#choices .free { display:flex; gap:.4em; }
+#choices .free input { flex:1; min-width:0; font:inherit; font-size:.85em; padding:.4em; border:3px solid var(--line); background:var(--cream); }
+#choices .free button { width:auto; flex-shrink:0; }
+.budget-row { padding:.25em 0; }
+.cells i { width:.6em; height:.9em; }
+/* 일지·예산: 한 화면에 들어가게 */
+.paper.fit { max-height:94%; }
+.paper.fit h2 { margin-bottom:.3em; }
+.paper.fit .q { margin-top:.5em; }
+.paper.fit textarea { min-height:3.2em; height:3.2em; }
+.opt-grid { display:grid; grid-template-columns:1fr 1fr; gap:.35em; margin-top:.3em; }
+.opt-grid .opt { margin:0; font-size:.9em; padding:.4em .7em; }
+@media (max-aspect-ratio: 1/1) { .opt-grid { grid-template-columns:1fr; } }

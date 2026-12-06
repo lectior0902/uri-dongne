@@ -5,7 +5,9 @@
 (function () {
   const C = window.CONFIG, S = window.STORY, L = window.LOG;
   const Q = new URLSearchParams(location.search);
-  const AUTO = Q.get("auto") === "1";
+  let AUTO = Q.get("auto") === "1";
+  // 화면 점검용: ?auto=1&stop=ask 처럼 쓰면 그 장면에서 자동 진행을 멈춘다(dialog·news·ask·journal·budget)
+  const halt = name => { if (Q.get("stop") === name) AUTO = false; };
   const $ = s => document.querySelector(s);
   const sleep = ms => new Promise(r => setTimeout(r, AUTO ? 0 : ms));
 
@@ -174,33 +176,44 @@
     });
   }
 
+  // ── 게임 안 선택지: 대사창에 질문을 띄운 채 장면 위에 버튼을 띄운다(스크롤 없음) ──
+  function floatChoose(who, prompt, buttons, opts) {
+    opts = opts || {};
+    return new Promise(resolve => {
+      const d = $("#dialog");
+      d.classList.remove("hidden", "waiting");
+      $("#name").textContent = speakerName(who); showPortrait(who);
+      $("#text").textContent = fill(prompt);
+      const box = $("#choices");
+      box.innerHTML = buttons.map(b => `<button data-id="${b.id}" class="${b.sub ? "sub" : ""}">${esc(fill(b.text))}</button>`).join("") +
+        (opts.free ? `<div class="free"><input type="text" maxlength="80" placeholder="${esc(opts.free)}"><button data-id="__free">묻기</button></div>` : "");
+      box.classList.remove("hidden");
+      const t = performance.now();
+      const done = r => { box.classList.add("hidden"); box.innerHTML = ""; resolve(Object.assign({ rt: Math.round(performance.now() - t) }, r)); };
+      box.querySelectorAll("button").forEach(b => b.onclick = () => {
+        if (b.dataset.id === "__free") { const v = box.querySelector("input").value.trim(); if (v) done({ id: null, free: v }); return; }
+        done({ id: b.dataset.id, free: null });
+      });
+      if (AUTO) setTimeout(() => (opts.autoPick ? box.querySelector(`button[data-id="${opts.autoPick}"]`) : box.querySelector("button")).click(), 0);
+    });
+  }
+
   // ── 이장에게 묻기(K: 규칙 기반) ──
   async function ask(dayIdx, askedSet) {
     const A = S.ask;
     for (let k = 0; k < A.max_per_day; k++) {
       const left = A.questions.filter(q => !askedSet.has(q.id));
-      const r = await new Promise(resolve => {
-        const p = panel(`<div class="paper"><h2>${esc(A.prompt)}</h2><div class="sub">오늘 ${A.max_per_day - k}번 더 물어볼 수 있어요.</div>
-          <div class="row" style="display:block">${left.map(q => `<button class="opt" data-id="${q.id}">${esc(q.text)}</button>`).join("")}</div>
-          <div class="q">직접 물어보기</div><div class="row"><input type="text" id="free" maxlength="80" placeholder="궁금한 것을 적어 보세요"><button id="send">묻기</button></div>
-          <div class="row"><button id="skip">그만 묻기</button></div></div>`);
-        const t = performance.now();
-        p.querySelectorAll("button.opt").forEach(b => b.onclick = () => { closePanel(); resolve({ id: b.dataset.id, free: null, rt: performance.now() - t }); });
-        p.querySelector("#send").onclick = () => {
-          const v = p.querySelector("#free").value.trim(); if (!v) return;
-          closePanel(); resolve({ id: null, free: v, rt: performance.now() - t });
-        };
-        p.querySelector("#skip").onclick = () => { closePanel(); resolve(null); };
-        click(p.querySelector(k === 0 ? "button.opt" : "#skip"));
-      });
-      if (!r) { L.ev("ask_skip", { day: dayIdx + 1, asked: k }); break; }
+      const r = await floatChoose("head", k === 0 ? A.prompt_line : A.again_line,
+        left.map(q => ({ id: q.id, text: q.text })).concat([{ id: "__skip", text: "(이제 됐어요)", sub: true }]),
+        { free: "직접 물어보기", autoPick: k === 0 ? undefined : "__skip" });
+      if (r.id === "__skip") { L.ev("ask_skip", { day: dayIdx + 1, asked: k }); break; }
       let q = r.id ? A.questions.find(x => x.id === r.id) : null, matched = r.id;
       if (!q) {
         const hit = A.keywords.find(kw => kw.words.some(w => r.free.includes(w)));
         matched = hit ? hit.id : "unknown";
         q = hit ? A.questions.find(x => x.id === hit.id) : null;
       }
-      L.ev("ask", { day: dayIdx + 1, picked: r.id, free: r.free, matched, rt: Math.round(r.rt), npc: C.npc_mode });
+      L.ev("ask", { day: dayIdx + 1, picked: r.id, free: r.free, matched, rt: r.rt, npc: C.npc_mode, shown: left.map(x => x.id) });
       if (r.id) askedSet.add(r.id);
       await say("me", r.free || q.text);
       await say("head", q ? q.answer : A.unknown);
@@ -212,8 +225,8 @@
     return new Promise(resolve => {
       const J = S.journal;
       const order = shuffle(J.options);
-      const p = panel(`<div class="paper"><h2>${esc(J.title)}</h2><div class="q">${esc(J.open_q)}</div><textarea id="open" maxlength="600"></textarea>
-        <div class="q">${esc(J.choice_q)}</div><div>${order.map(o => `<button class="opt" data-id="${o.id}">${esc(o.text)}</button>`).join("")}</div>
+      const p = panel(`<div class="paper fit"><h2>${esc(J.title)}</h2><div class="q">${esc(J.open_q)}</div><textarea id="open" maxlength="600"></textarea>
+        <div class="q">${esc(J.choice_q)}</div><div class="opt-grid">${order.map(o => `<button class="opt" data-id="${o.id}">${esc(o.text)}</button>`).join("")}</div>
         <div class="row"><button class="go" id="done" disabled>일지 덮기</button></div></div>`);
       const t = performance.now(); let sel = null;
       p.querySelectorAll("button.opt").forEach(b => b.onclick = () => {
@@ -236,7 +249,7 @@
       const B = S.budget, U = C.budget_units;
       const order = shuffle(B.items);
       const alloc = Object.fromEntries(B.items.map(i => [i.id, 0]));
-      const p = panel(`<div class="paper"><h2>${esc(B.title)}</h2><div class="sub">${esc(fill(B.instruction))}</div>
+      const p = panel(`<div class="paper fit"><h2>${esc(B.title)}</h2><div class="sub">${esc(fill(B.instruction))}</div>
         <div id="rows">${order.map(i => `<div class="budget-row" data-id="${i.id}"><span>${esc(i.text)}</span>
           <button class="small minus">−</button><span class="n">0</span><button class="small plus">+</button>
           <div class="cells" style="grid-column:1/-1"></div></div>`).join("")}</div>
@@ -329,6 +342,7 @@
     await titleScreen();
     L.ev("title_start");
 
+    halt("dialog");
     await lines(S.intro);
     const asked = new Set();
     for (let d = 0; d < S.days.length; d++) {
@@ -337,18 +351,21 @@
       setBg("street", d === 2 ? "dusk" : "");
       L.ev("day_start", { day: d + 1 });
       await lines(D.opening);
+      if (d === 0) halt("news");
       await newsBoard(d, D.news);
       if (C.board_comments && d === 1) await boardComments();
       await lines(D.after);
+      if (d === 0) halt("ask");
       await ask(d, asked);
     }
 
     // 측정
     $("#daylabel").textContent = `${S.town} · 셋째 날 저녁`;
     setBg("street", "night");
+    halt("journal");
     if (C.measure !== "treatment") await journal();
     let alloc = null;
-    if (C.measure !== "causal") { await lines(S.budget.intro); alloc = await budget(); }
+    if (C.measure !== "causal") { await lines(S.budget.intro); halt("budget"); alloc = await budget(); }
     hideDialog();
     $("#daylabel").textContent = "";
     outside(true);
