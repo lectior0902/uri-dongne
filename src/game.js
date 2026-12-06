@@ -68,7 +68,13 @@
   function hideDialog() { $("#dialog").classList.add("hidden"); showPortrait(null); }
 
   // 패널: html을 넣고, 버튼 처리기는 호출한 쪽에서. 닫을 때 resolve.
-  function panel(html) { const p = $("#panel"); p.innerHTML = html; p.classList.remove("hidden"); hideDialog(); return p; }
+  // 게임 밖 질문(body.outside)일 때는 종이(.paper) 대신 일반 문서(.sheet) 모양으로 바꾼다.
+  function panel(html) {
+    const p = $("#panel"); p.innerHTML = html; p.classList.remove("hidden"); hideDialog();
+    if (document.body.classList.contains("outside")) p.querySelectorAll(".paper").forEach(e => { e.classList.remove("paper"); e.classList.add("sheet"); });
+    return p;
+  }
+  const outside = on => document.body.classList.toggle("outside", on);
   function closePanel() { $("#panel").classList.add("hidden"); $("#panel").innerHTML = ""; }
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const click = el => AUTO && setTimeout(() => el && el.click(), 0);
@@ -91,15 +97,31 @@
     });
   }
 
-  // ── 동의 ──
+  // ── 1단계: 동의(게임 밖, 일반 문서 화면) ──
   function consent() {
     return new Promise(resolve => {
       const c = S.consent;
-      const p = panel(`<div class="paper"><h2>${esc(c.title)}</h2>${c.body.map(b => `<p>${esc(b)}</p>`).join("")}
+      document.body.classList.add("outside");
+      const p = panel(`<div class="sheet"><div class="outside-note">${esc(c.outside_note)}</div><h1>${esc(c.title)}</h1>
+        ${c.body.map(b => `<p>${esc(b)}</p>`).join("")}
         <div class="row"><button class="go" id="ok">${esc(c.agree)}</button><button id="no">${esc(c.quit)}</button></div></div>`);
-      p.querySelector("#ok").onclick = () => { closePanel(); resolve(true); };
-      p.querySelector("#no").onclick = () => { closePanel(); resolve(false); };
+      const leave = ok => { document.body.classList.remove("outside"); closePanel(); resolve(ok); };
+      p.querySelector("#ok").onclick = () => leave(true);
+      p.querySelector("#no").onclick = () => leave(false);
       click(p.querySelector("#ok"));
+      if (Q.get("stop") === "title") setTimeout(() => p.querySelector("#ok").click(), 0); // 스크린숏용: 제목 화면에서 멈춤
+    });
+  }
+
+  // ── 2단계: 제목 화면(게임 안) ──
+  function titleScreen() {
+    return new Promise(resolve => {
+      const T = S.title_screen;
+      const p = panel(`<div class="title-screen"><div class="t1">${esc(T.title)}</div><div class="t2">${esc(T.sub)}</div>
+        <button class="go" id="start">${esc(T.start)}</button></div>`);
+      p.classList.add("clear");
+      p.querySelector("#start").onclick = () => { p.classList.remove("clear"); closePanel(); resolve(); };
+      click(p.querySelector("#start"));
     });
   }
 
@@ -300,11 +322,12 @@
   // ── 전체 흐름 ──
   async function main() {
     setBg("street");
-    if (!(await consent())) { panel(`<div class="paper"><p>그만두었습니다. 기록은 남지 않았습니다.</p></div>`); return; }
+    if (!(await consent())) { document.body.classList.add("outside"); panel(`<div class="sheet"><p>그만두었습니다. 기록은 남지 않았습니다. 창을 닫아도 됩니다.</p></div>`); return; }
     L.start(cond);
     L.ev("consent");
-
-    if (C.pre_attribution) { const P = S.pre_attribution; await choose(P.title, P.q, P.options, "pre_attribution", { shuffle: false }); }
+    if (C.pre_attribution) { const P = S.pre_attribution; outside(true); await choose(P.title, P.q, P.options, "pre_attribution", { shuffle: false }); outside(false); }
+    await titleScreen();
+    L.ev("title_start");
 
     await lines(S.intro);
     const asked = new Set();
@@ -327,7 +350,8 @@
     let alloc = null;
     if (C.measure !== "causal") { await lines(S.budget.intro); alloc = await budget(); }
     hideDialog();
-    $("#daylabel").textContent = "게임 밖 질문";
+    $("#daylabel").textContent = "";
+    outside(true);
 
     if (C.pre_attribution) { const P = S.pre_attribution; await choose("마지막으로", P.q, P.options, "post_attribution", { shuffle: false }); }
     if (C.placebo_items) await scales(S.placebo.title, S.placebo.note, S.placebo.items, null, "placebo_");
@@ -341,6 +365,7 @@
       const tops = Object.keys(alloc).filter(k => alloc[k] === max);
       if (tops.length === 1) ending = S.endings[tops[0]];
     }
+    outside(false);
     L.ev("end", { ending: ending === S.endings.tie ? "tie" : "top" });
     $("#daylabel").textContent = "";
     finish(ending);
